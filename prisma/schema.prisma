@@ -1,0 +1,69 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model VisionStatement {
+  id                   String         @id @default(cuid())
+  communityId          String
+  horizonYear          Int
+  title                String
+  descriptionMarkdown  String         @db.Text
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  phases               VisionPhase[]
+
+  @@index([communityId])
+  @@map("vision_statements")
+}
+
+model VisionPhase {
+  id                   String           @id @default(cuid())
+  visionId             String
+  orderIndex           Int
+  name                 String
+  horizonStart         Int              // Year
+  horizonEnd           Int              // Year
+  narrativeMarkdown    String           @db.Text
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  vision               VisionStatement  @relation(fields: [visionId], references: [id], onDelete: Cascade)
+  projects             VisionProject[]
+
+  @@index([visionId])
+  @@map("vision_phases")
+}
+
+model VisionProject {
+  id                   String         @id @default(cuid())
+  phaseId              String
+  name                 String
+  descriptionMarkdown  String         @db.Text
+  status               ProjectStatus  @default(IDEA)
+  ownerRef             String?        // Reference to user/team
+  metaJson             Json?          // Flexible metadata
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  phase                VisionPhase    @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+
+  @@index([phaseId])
+  @@index([status])
+  @@map("vision_projects")
+}
+
+enum ProjectStatus {
+  IDEA
+  PLANNED
+  IN_PROGRESS
+  DONE
+}
