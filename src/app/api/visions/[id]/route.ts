@@ -1,12 +1,21 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { UpdateVisionSchema } from '@/lib/validations'
+import { handleApiError, validateRequest, NotFoundError } from '@/lib/errors'
+import { createLogger } from '@/lib/logger'
+import { metrics } from '@/lib/metrics'
+
+const logger = createLogger('api:visions:id')
 
 // GET /api/visions/:id - Get single vision with all details
 export async function GET(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const startTime = Date.now()
   try {
+    logger.info({ visionId: params.id }, 'Fetching vision')
+
     const vision = await prisma.visionStatement.findUnique({
       where: { id: params.id },
       include: {
@@ -22,19 +31,13 @@ export async function GET(
     })
 
     if (!vision) {
-      return NextResponse.json(
-        { error: 'Vision not found' },
-        { status: 404 }
-      )
+      throw new NotFoundError('Vision')
     }
 
+    metrics.recordTiming('api.visions.get', startTime, { status: 'success' })
     return NextResponse.json(vision)
   } catch (error) {
-    console.error('Error fetching vision:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch vision' },
-      { status: 500 }
-    )
+    return handleApiError(error)
   }
 }
 
@@ -43,17 +46,16 @@ export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const startTime = Date.now()
   try {
     const body = await request.json()
-    const { title, descriptionMarkdown, horizonYear } = body
+    const data = validateRequest(UpdateVisionSchema, body)
+
+    logger.info({ visionId: params.id, data }, 'Updating vision')
 
     const vision = await prisma.visionStatement.update({
       where: { id: params.id },
-      data: {
-        ...(title && { title }),
-        ...(descriptionMarkdown && { descriptionMarkdown }),
-        ...(horizonYear && { horizonYear })
-      },
+      data,
       include: {
         phases: {
           include: {
@@ -63,13 +65,10 @@ export async function PATCH(
       }
     })
 
+    metrics.recordTiming('api.visions.update', startTime, { status: 'success' })
     return NextResponse.json(vision)
   } catch (error) {
-    console.error('Error updating vision:', error)
-    return NextResponse.json(
-      { error: 'Failed to update vision' },
-      { status: 500 }
-    )
+    return handleApiError(error)
   }
 }
 
@@ -78,17 +77,17 @@ export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const startTime = Date.now()
   try {
+    logger.info({ visionId: params.id }, 'Deleting vision')
+
     await prisma.visionStatement.delete({
       where: { id: params.id }
     })
 
+    metrics.recordTiming('api.visions.delete', startTime, { status: 'success' })
     return NextResponse.json({ message: 'Vision deleted successfully' })
   } catch (error) {
-    console.error('Error deleting vision:', error)
-    return NextResponse.json(
-      { error: 'Failed to delete vision' },
-      { status: 500 }
-    )
+    return handleApiError(error)
   }
 }

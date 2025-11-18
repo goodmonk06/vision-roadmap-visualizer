@@ -18,6 +18,30 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - vision-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vision-roadmap-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/vision_roadmap?schema=public
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - vision-network
+
+networks:
+  vision-network:
+    driver: bridge
 
 volumes:
   postgres_data:

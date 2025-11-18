@@ -1,14 +1,25 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { CreateVisionSchema, VisionQuerySchema } from '@/lib/validations'
+import { handleApiError, validateRequest } from '@/lib/errors'
+import { createLogger } from '@/lib/logger'
+import { metrics } from '@/lib/metrics'
+
+const logger = createLogger('api:visions')
 
 // GET /api/visions - List all vision statements
 export async function GET(request: Request) {
+  const startTime = Date.now()
   try {
     const { searchParams } = new URL(request.url)
-    const communityId = searchParams.get('communityId')
+    const params = validateRequest(VisionQuerySchema, {
+      communityId: searchParams.get('communityId')
+    })
+
+    logger.info({ params }, 'Fetching visions')
 
     const visions = await prisma.visionStatement.findMany({
-      where: communityId ? { communityId } : undefined,
+      where: params.communityId ? { communityId: params.communityId } : undefined,
       include: {
         phases: {
           orderBy: { orderIndex: 'asc' },
@@ -22,36 +33,27 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' }
     })
 
+    metrics.recordTiming('api.visions.list', startTime, { status: 'success' })
+    metrics.recordCounter('api.visions.list', 1, { status: 'success' })
+
     return NextResponse.json(visions)
   } catch (error) {
-    console.error('Error fetching visions:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch visions' },
-      { status: 500 }
-    )
+    metrics.recordCounter('api.visions.list', 1, { status: 'error' })
+    return handleApiError(error)
   }
 }
 
 // POST /api/visions - Create new vision statement
 export async function POST(request: Request) {
+  const startTime = Date.now()
   try {
     const body = await request.json()
-    const { communityId, horizonYear, title, descriptionMarkdown } = body
+    const data = validateRequest(CreateVisionSchema, body)
 
-    if (!communityId || !horizonYear || !title || !descriptionMarkdown) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      )
-    }
+    logger.info({ data }, 'Creating vision')
 
     const vision = await prisma.visionStatement.create({
-      data: {
-        communityId,
-        horizonYear,
-        title,
-        descriptionMarkdown
-      },
+      data,
       include: {
         phases: {
           include: {
@@ -61,12 +63,12 @@ export async function POST(request: Request) {
       }
     })
 
+    metrics.recordTiming('api.visions.create', startTime, { status: 'success' })
+    metrics.recordCounter('api.visions.create', 1, { status: 'success' })
+
     return NextResponse.json(vision, { status: 201 })
   } catch (error) {
-    console.error('Error creating vision:', error)
-    return NextResponse.json(
-      { error: 'Failed to create vision' },
-      { status: 500 }
-    )
+    metrics.recordCounter('api.visions.create', 1, { status: 'error' })
+    return handleApiError(error)
   }
 }

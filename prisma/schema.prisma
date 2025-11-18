@@ -11,54 +11,292 @@ datasource db {
 }
 
 model VisionStatement {
-  id                   String         @id @default(cuid())
+  id                   String              @id @default(cuid())
   communityId          String
   horizonYear          Int
   title                String
-  descriptionMarkdown  String         @db.Text
-  createdAt            DateTime       @default(now())
-  updatedAt            DateTime       @updatedAt
+  descriptionMarkdown  String              @db.Text
+  status               VisionStatus        @default(DRAFT)
+  visibility           VisibilityLevel     @default(PRIVATE)
 
+  // Enhanced metadata
+  tags                 String[]            @default([])
+  attachmentUrls       String[]            @default([])
+
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  archivedAt           DateTime?
+
+  // Relations
   phases               VisionPhase[]
+  milestones           VisionMilestone[]
+  comments             VisionComment[]
+  tags_rel             VisionTagAssignment[]
+  stakeholders         VisionStakeholder[]
+  activityLogs         VisionActivityLog[]
 
   @@index([communityId])
+  @@index([status])
   @@map("vision_statements")
 }
 
 model VisionPhase {
-  id                   String           @id @default(cuid())
+  id                   String              @id @default(cuid())
   visionId             String
   orderIndex           Int
   name                 String
-  horizonStart         Int              // Year
-  horizonEnd           Int              // Year
-  narrativeMarkdown    String           @db.Text
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
+  horizonStart         Int                 // Year
+  horizonEnd           Int                 // Year
+  narrativeMarkdown    String              @db.Text
 
-  vision               VisionStatement  @relation(fields: [visionId], references: [id], onDelete: Cascade)
+  // Enhanced fields
+  confidence           PhaseConfidence     @default(MEDIUM)
+  assumptions          String?             @db.Text
+  risks                String[]            @default([])
+
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  // Relations
+  vision               VisionStatement     @relation(fields: [visionId], references: [id], onDelete: Cascade)
   projects             VisionProject[]
+  milestones           VisionMilestone[]
+  comments             VisionComment[]
+  activityLogs         VisionActivityLog[]
 
   @@index([visionId])
   @@map("vision_phases")
 }
 
 model VisionProject {
-  id                   String         @id @default(cuid())
+  id                   String              @id @default(cuid())
   phaseId              String
   name                 String
-  descriptionMarkdown  String         @db.Text
-  status               ProjectStatus  @default(IDEA)
-  ownerRef             String?        // Reference to user/team
-  metaJson             Json?          // Flexible metadata
-  createdAt            DateTime       @default(now())
-  updatedAt            DateTime       @updatedAt
+  descriptionMarkdown  String              @db.Text
+  status               ProjectStatus       @default(IDEA)
 
-  phase                VisionPhase    @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  // Enhanced fields
+  priority             ProjectPriority     @default(MEDIUM)
+  ownerRef             String?             // Reference to user/team
+  estimatedEffort      Int?                // In person-days
+  actualEffort         Int?                // In person-days
+  dependencies         String[]            @default([])  // Project IDs
+  tags                 String[]            @default([])
+  metaJson             Json?               // Flexible metadata
+
+  startDate            DateTime?
+  endDate              DateTime?
+  completedAt          DateTime?
+
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  // Relations
+  phase                VisionPhase         @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  milestones           VisionMilestone[]
+  comments             VisionComment[]
+  activityLogs         VisionActivityLog[]
 
   @@index([phaseId])
   @@index([status])
+  @@index([priority])
   @@map("vision_projects")
+}
+
+model VisionMilestone {
+  id                   String              @id @default(cuid())
+  visionId             String?
+  phaseId              String?
+  projectId            String?
+
+  title                String
+  descriptionMarkdown  String?             @db.Text
+  targetDate           DateTime
+  completedAt          DateTime?
+  status               MilestoneStatus     @default(PENDING)
+
+  // Metrics and tracking
+  successCriteria      String[]            @default([])
+  metaJson             Json?
+
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  // Relations
+  vision               VisionStatement?    @relation(fields: [visionId], references: [id], onDelete: Cascade)
+  phase                VisionPhase?        @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  project              VisionProject?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  comments             VisionComment[]
+  activityLogs         VisionActivityLog[]
+
+  @@index([visionId])
+  @@index([phaseId])
+  @@index([projectId])
+  @@index([status])
+  @@index([targetDate])
+  @@map("vision_milestones")
+}
+
+model VisionComment {
+  id                   String              @id @default(cuid())
+  visionId             String?
+  phaseId              String?
+  projectId            String?
+  milestoneId          String?
+  parentCommentId      String?             // For threaded comments
+
+  authorRef            String              // User ID or name
+  contentMarkdown      String              @db.Text
+  mentions             String[]            @default([])  // @mentioned users
+
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  editedAt             DateTime?
+
+  // Relations
+  vision               VisionStatement?    @relation(fields: [visionId], references: [id], onDelete: Cascade)
+  phase                VisionPhase?        @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  project              VisionProject?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone            VisionMilestone?    @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  parentComment        VisionComment?      @relation("CommentThread", fields: [parentCommentId], references: [id], onDelete: Cascade)
+  replies              VisionComment[]     @relation("CommentThread")
+
+  @@index([visionId])
+  @@index([phaseId])
+  @@index([projectId])
+  @@index([milestoneId])
+  @@index([parentCommentId])
+  @@index([authorRef])
+  @@map("vision_comments")
+}
+
+model VisionTag {
+  id                   String              @id @default(cuid())
+  communityId          String
+  name                 String
+  color                String?             // Hex color code
+  description          String?
+
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  // Relations
+  assignments          VisionTagAssignment[]
+
+  @@unique([communityId, name])
+  @@index([communityId])
+  @@map("vision_tags")
+}
+
+model VisionTagAssignment {
+  id                   String              @id @default(cuid())
+  tagId                String
+  visionId             String
+
+  createdAt            DateTime            @default(now())
+
+  // Relations
+  tag                  VisionTag           @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  vision               VisionStatement     @relation(fields: [visionId], references: [id], onDelete: Cascade)
+
+  @@unique([tagId, visionId])
+  @@index([tagId])
+  @@index([visionId])
+  @@map("vision_tag_assignments")
+}
+
+model VisionTemplate {
+  id                   String              @id @default(cuid())
+  communityId          String
+  name                 String
+  description          String?             @db.Text
+  category             String?
+
+  // Template data (JSON snapshot of vision structure)
+  templateData         Json
+
+  // Metadata
+  isPublic             Boolean             @default(false)
+  usageCount           Int                 @default(0)
+
+  createdBy            String              // User reference
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@index([communityId])
+  @@index([category])
+  @@map("vision_templates")
+}
+
+model VisionStakeholder {
+  id                   String              @id @default(cuid())
+  visionId             String
+
+  userRef              String              // User ID or email
+  role                 StakeholderRole     @default(CONTRIBUTOR)
+  permissions          String[]            @default([])
+
+  joinedAt             DateTime            @default(now())
+  leftAt               DateTime?
+
+  // Relations
+  vision               VisionStatement     @relation(fields: [visionId], references: [id], onDelete: Cascade)
+
+  @@unique([visionId, userRef])
+  @@index([visionId])
+  @@index([userRef])
+  @@map("vision_stakeholders")
+}
+
+model VisionActivityLog {
+  id                   String              @id @default(cuid())
+  visionId             String?
+  phaseId              String?
+  projectId            String?
+  milestoneId          String?
+
+  actorRef             String              // User who performed action
+  action               ActivityAction
+  entityType           EntityType
+  entityId             String
+
+  // Change details
+  changesBefore        Json?
+  changesAfter         Json?
+  metadata             Json?
+
+  createdAt            DateTime            @default(now())
+
+  // Relations
+  vision               VisionStatement?    @relation(fields: [visionId], references: [id], onDelete: Cascade)
+  phase                VisionPhase?        @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  project              VisionProject?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone            VisionMilestone?    @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+
+  @@index([visionId])
+  @@index([phaseId])
+  @@index([projectId])
+  @@index([milestoneId])
+  @@index([actorRef])
+  @@index([action])
+  @@index([createdAt])
+  @@map("vision_activity_logs")
+}
+
+// Enums
+enum VisionStatus {
+  DRAFT
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+enum VisibilityLevel {
+  PRIVATE
+  TEAM
+  COMMUNITY
+  PUBLIC
 }
 
 enum ProjectStatus {
@@ -66,4 +304,54 @@ enum ProjectStatus {
   PLANNED
   IN_PROGRESS
   DONE
+  CANCELLED
+}
+
+enum ProjectPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum PhaseConfidence {
+  LOW
+  MEDIUM
+  HIGH
+  VERY_HIGH
+}
+
+enum MilestoneStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  MISSED
+}
+
+enum StakeholderRole {
+  OWNER
+  ADMIN
+  CONTRIBUTOR
+  VIEWER
+}
+
+enum ActivityAction {
+  CREATED
+  UPDATED
+  DELETED
+  STATUS_CHANGED
+  ASSIGNED
+  COMMENTED
+  TAGGED
+  ARCHIVED
+  RESTORED
+}
+
+enum EntityType {
+  VISION
+  PHASE
+  PROJECT
+  MILESTONE
+  COMMENT
+  TAG
 }

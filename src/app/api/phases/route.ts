@@ -1,24 +1,26 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { CreatePhaseSchema } from '@/lib/validations'
+import { handleApiError, validateRequest } from '@/lib/errors'
+import { createLogger } from '@/lib/logger'
+import { metrics } from '@/lib/metrics'
+
+const logger = createLogger('api:phases')
 
 // POST /api/phases - Create new phase
 export async function POST(request: Request) {
+  const startTime = Date.now()
   try {
     const body = await request.json()
-    const { visionId, name, horizonStart, horizonEnd, narrativeMarkdown, orderIndex } = body
+    const data = validateRequest(CreatePhaseSchema, body)
 
-    if (!visionId || !name || !horizonStart || !horizonEnd || !narrativeMarkdown) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      )
-    }
+    logger.info({ data }, 'Creating phase')
 
     // If orderIndex not provided, get the max and add 1
-    let finalOrderIndex = orderIndex
+    let finalOrderIndex = data.orderIndex
     if (finalOrderIndex === undefined) {
       const maxPhase = await prisma.visionPhase.findFirst({
-        where: { visionId },
+        where: { visionId: data.visionId },
         orderBy: { orderIndex: 'desc' }
       })
       finalOrderIndex = maxPhase ? maxPhase.orderIndex + 1 : 1
@@ -26,11 +28,11 @@ export async function POST(request: Request) {
 
     const phase = await prisma.visionPhase.create({
       data: {
-        visionId,
-        name,
-        horizonStart,
-        horizonEnd,
-        narrativeMarkdown,
+        visionId: data.visionId,
+        name: data.name,
+        horizonStart: data.horizonStart,
+        horizonEnd: data.horizonEnd,
+        narrativeMarkdown: data.narrativeMarkdown,
         orderIndex: finalOrderIndex
       },
       include: {
@@ -38,12 +40,12 @@ export async function POST(request: Request) {
       }
     })
 
+    metrics.recordTiming('api.phases.create', startTime, { status: 'success' })
+    metrics.recordCounter('api.phases.create', 1, { status: 'success' })
+
     return NextResponse.json(phase, { status: 201 })
   } catch (error) {
-    console.error('Error creating phase:', error)
-    return NextResponse.json(
-      { error: 'Failed to create phase' },
-      { status: 500 }
-    )
+    metrics.recordCounter('api.phases.create', 1, { status: 'error' })
+    return handleApiError(error)
   }
 }

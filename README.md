@@ -1,44 +1,114 @@
 # Vision Roadmap Visualizer
 
-「3年ビジョン」「10年構想」をマイルストーンとプロジェクトに分解し、ロードマップとして可視化するビジョン・ビジュアライザー。
+**A comprehensive platform for capturing, managing, and visualizing long-term strategic visions with phases, projects, and milestones.**
 
-A comprehensive tool to capture long-term vision statements, break them down into strategic phases and concrete projects, and visualize them in interactive timelines and swimlanes.
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-15.0-black)](https://nextjs.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-5.22-2D3748)](https://www.prisma.io/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)](https://www.postgresql.org/)
 
-## Features
+---
 
-### 1. Vision Planning & Management
-- **Vision Statements**: Define long-term community visions with target horizon years
-- **Strategic Phases**: Break visions into time-bound phases with clear narratives
-- **Project Tracking**: Manage concrete projects within each phase
-- **Status Management**: Track project status (Idea → Planned → In Progress → Done)
+## Overview
 
-### 2. Interactive Timeline View
-- **Visual Roadmap**: See your entire vision on a horizontal timeline
-- **Swimlane Display**: Phases displayed as swimlanes with projects
-- **Status Overview**: Quick summary of all project statuses
-- **Markdown Support**: Rich text descriptions for visions, phases, and projects
+The **Vision Roadmap Visualizer** transforms abstract multi-year goals into concrete, actionable roadmaps. It enables communities, organizations, and teams to collaboratively plan 3-year, 5-year, or 10-year transformation journeys with clearly defined phases, projects, and milestones.
 
-### 3. Full CRUD API
-- RESTful API for visions, phases, and projects
-- Nested data relationships with cascading operations
-- Flexible metadata storage with JSON fields
+**Key Use Cases:**
+- Smart city transformation initiatives
+- Digital transformation programs
+- Product multi-year roadmaps
+- Community development plans
+- Strategic planning for non-profits
+
+---
 
 ## Tech Stack
 
-- **Framework**: Next.js 15 (App Router)
-- **Language**: TypeScript
-- **Database**: PostgreSQL
-- **ORM**: Prisma
-- **Styling**: Tailwind CSS
-- **Testing**: Jest + React Testing Library
+- **Framework:** Next.js 15 (App Router) with React 19
+- **Language:** TypeScript (strict mode)
+- **Database:** PostgreSQL 16 with Prisma ORM
+- **Styling:** Tailwind CSS
+- **Validation:** Zod
+- **Logging:** Pino
+- **Testing:** Jest + React Testing Library
+- **Containerization:** Docker + Docker Compose
+
+---
+
+## Domain Model
+
+### Core Entities
+
+**VisionStatement** → **VisionPhase** → **VisionProject** → **VisionMilestone**
+
+#### VisionStatement
+Long-term community/organizational visions (3-10 years).
+
+- Fields: `title`, `horizonYear`, `descriptionMarkdown`, `status`, `visibility`
+- Enhanced: `tags`, `attachmentUrls`, `archivedAt`
+- Relations: phases, milestones, comments, stakeholders, activity logs
+
+#### VisionPhase
+Time-bound strategic phases within a vision.
+
+- Fields: `name`, `horizonStart`, `horizonEnd`, `narrativeMarkdown`, `orderIndex`
+- Enhanced: `confidence`, `assumptions`, `risks`
+- Relations: projects, milestones, comments
+
+#### VisionProject
+Concrete projects with status tracking.
+
+- Fields: `name`, `descriptionMarkdown`, `status`, `priority`, `ownerRef`
+- Enhanced: `estimatedEffort`, `actualEffort`, `dependencies`, `tags`, `startDate`, `endDate`
+- Status: IDEA → PLANNED → IN_PROGRESS → DONE → CANCELLED
+- Priority: LOW, MEDIUM, HIGH, CRITICAL
+
+#### VisionMilestone (NEW)
+Key milestones within visions, phases, or projects.
+
+- Fields: `title`, `targetDate`, `completedAt`, `status`, `successCriteria`
+- Flexible attachment to vision, phase, or project
+
+#### VisionComment (NEW)
+Collaboration and discussions on any entity.
+
+- Fields: `authorRef`, `contentMarkdown`, `mentions`
+- Supports threaded comments via `parentCommentId`
+
+#### VisionTemplate (NEW)
+Reusable templates for common vision patterns.
+
+- Fields: `name`, `category`, `templateData`, `isPublic`, `usageCount`
+
+#### Additional Entities
+- `VisionTag`: Flexible tagging system
+- `VisionStakeholder`: People/teams involved in visions
+- `VisionActivityLog`: Complete audit trail
+
+### Entity Relationships
+
+```
+VisionStatement (1) ──< (N) VisionPhase
+VisionPhase (1) ──< (N) VisionProject
+VisionProject (1) ──< (N) VisionMilestone
+
+VisionStatement (1) ──< (N) VisionMilestone (can also attach directly)
+VisionPhase (1) ──< (N) VisionMilestone
+
+All entities ──< (N) VisionComment
+VisionStatement ──< (N) VisionStakeholder
+All entities ──< (N) VisionActivityLog
+```
+
+---
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 18+
-- Docker & Docker Compose (for PostgreSQL)
-- npm or yarn
+- **Node.js** 18+ and npm/yarn/pnpm
+- **Docker** and Docker Compose (for database)
+- **Git**
 
 ### Installation
 
@@ -53,12 +123,18 @@ A comprehensive tool to capture long-term vision statements, break them down int
    npm install
    ```
 
-3. **Start PostgreSQL with Docker**
+3. **Set up environment variables**
+   ```bash
+   cp .env.example .env
+   # Edit .env if needed (default values work for local development)
+   ```
+
+4. **Start PostgreSQL with Docker**
    ```bash
    npm run docker:up
    ```
 
-4. **Set up the database**
+5. **Initialize the database**
    ```bash
    # Generate Prisma client
    npm run db:generate
@@ -70,117 +146,160 @@ A comprehensive tool to capture long-term vision statements, break them down int
    npm run db:seed
    ```
 
-5. **Start the development server**
+6. **Start the development server**
    ```bash
    npm run dev
    ```
 
-6. **Open your browser**
+7. **Open your browser**
    Navigate to [http://localhost:3000](http://localhost:3000)
 
-## Project Structure
+### Using Docker Compose (Full Stack)
 
-```
-vision-roadmap-visualizer/
-├── src/
-│   ├── app/                    # Next.js App Router pages
-│   │   ├── api/               # API routes
-│   │   │   ├── visions/       # Vision CRUD endpoints
-│   │   │   ├── phases/        # Phase CRUD endpoints
-│   │   │   └── projects/      # Project CRUD endpoints
-│   │   ├── visions/           # Vision pages
-│   │   ├── timeline/          # Timeline view page
-│   │   ├── layout.tsx         # Root layout
-│   │   ├── page.tsx           # Home page
-│   │   └── globals.css        # Global styles
-│   ├── components/            # React components
-│   │   ├── TimelineView.tsx   # Timeline visualization
-│   │   ├── VisionEditor.tsx   # Vision form
-│   │   ├── PhaseEditor.tsx    # Phase form
-│   │   └── ProjectEditor.tsx  # Project form
-│   └── lib/
-│       └── prisma.ts          # Prisma client singleton
-├── prisma/
-│   ├── schema.prisma          # Database schema
-│   └── seed.ts                # Seed script
-├── __tests__/                 # Test files
-├── docker-compose.yml         # PostgreSQL container
-└── package.json               # Dependencies & scripts
+Run both the database and application in containers:
+
+```bash
+# Build and start all services
+npm run docker:build
+docker-compose up
+
+# Access at http://localhost:3000
 ```
 
-## Domain Model
+---
 
-### VisionStatement
-Represents a long-term vision for a community or organization.
+## Example Flow: Creating a 10-Year Roadmap
 
-```typescript
-{
-  id: string
-  communityId: string
-  horizonYear: number
-  title: string
-  descriptionMarkdown: string
-  createdAt: DateTime
-  phases: VisionPhase[]
-}
+### 1. Create a Vision Statement
+
+**Via UI:**
+- Navigate to `/visions/new`
+- Fill in: Title, Horizon Year, Description (Markdown supported)
+- Click "Save Vision"
+
+**Via API:**
+```bash
+curl -X POST http://localhost:3000/api/visions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "communityId": "my-community",
+    "horizonYear": 2035,
+    "title": "Smart City Initiative",
+    "descriptionMarkdown": "# Our 10-year vision for sustainable urban development"
+  }'
 ```
 
-### VisionPhase
-A strategic phase within a vision's timeline.
+### 2. Add Phases
 
-```typescript
-{
-  id: string
-  visionId: string
-  orderIndex: number
-  name: string
-  horizonStart: number  // Year
-  horizonEnd: number    // Year
-  narrativeMarkdown: string
-  createdAt: DateTime
-  projects: VisionProject[]
-}
+Create strategic phases that span your vision timeline:
+
+```bash
+curl -X POST http://localhost:3000/api/phases \
+  -H "Content-Type: application/json" \
+  -d '{
+    "visionId": "<vision-id>",
+    "name": "Foundation Phase",
+    "horizonStart": 2025,
+    "horizonEnd": 2027,
+    "narrativeMarkdown": "## Foundation Phase\\nEstablish core infrastructure",
+    "orderIndex": 1
+  }'
 ```
 
-### VisionProject
-A concrete project or initiative within a phase.
+### 3. Add Projects
 
-```typescript
-{
-  id: string
-  phaseId: string
-  name: string
-  descriptionMarkdown: string
-  status: 'IDEA' | 'PLANNED' | 'IN_PROGRESS' | 'DONE'
-  ownerRef?: string
-  metaJson?: Json  // Flexible metadata (budget, priority, tags, etc.)
-  createdAt: DateTime
-}
+Add concrete projects to each phase:
+
+```bash
+curl -X POST http://localhost:3000/api/projects \
+  -H "Content-Type: application/json" \
+  -d '{
+    "phaseId": "<phase-id>",
+    "name": "Smart City Platform",
+    "descriptionMarkdown": "Build core IoT platform",
+    "status": "PLANNED",
+    "priority": "CRITICAL",
+    "estimatedEffort": 180,
+    "metaJson": {"budget": 2500000}
+  }'
 ```
+
+### 4. Add Milestones
+
+Define key milestones for tracking:
+
+```bash
+curl -X POST http://localhost:3000/api/milestones \
+  -H "Content-Type: application/json" \
+  -d '{
+    "projectId": "<project-id>",
+    "title": "Platform MVP Launch",
+    "targetDate": "2026-06-30T00:00:00Z",
+    "successCriteria": ["API response < 200ms", "99.9% uptime"]
+  }'
+```
+
+### 5. Collaborate with Comments
+
+```bash
+curl -X POST http://localhost:3000/api/comments \
+  -H "Content-Type: application/json" \
+  -d '{
+    "projectId": "<project-id>",
+    "authorRef": "jane@example.com",
+    "contentMarkdown": "Great progress! @john.smith can you review the architecture?",
+    "mentions": ["john.smith@example.com"]
+  }'
+```
+
+### 6. View Timeline
+
+Navigate to `/visions/<vision-id>` to see an interactive timeline visualization with swimlanes showing all phases and projects.
+
+---
 
 ## API Reference
 
-### Visions
+All API endpoints are documented in [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md).
 
-- `GET /api/visions` - List all visions (with optional `?communityId=` filter)
-- `POST /api/visions` - Create new vision
-- `GET /api/visions/:id` - Get vision details with all phases and projects
-- `PATCH /api/visions/:id` - Update vision
-- `DELETE /api/visions/:id` - Delete vision (cascades to phases and projects)
+**Base URL:** `http://localhost:3000/api`
 
-### Phases
+**Main Endpoints:**
+- `GET/POST /api/visions` - List/create visions
+- `GET/PATCH/DELETE /api/visions/:id` - Manage specific vision
+- `POST /api/phases` - Create phases
+- `GET/PATCH/DELETE /api/phases/:id` - Manage phases
+- `POST /api/projects` - Create projects
+- `GET/PATCH/DELETE /api/projects/:id` - Manage projects
+- `GET/POST /api/milestones` - List/create milestones
+- `GET/PATCH/DELETE /api/milestones/:id` - Manage milestones
+- `GET/POST /api/comments` - List/create comments
 
-- `POST /api/phases` - Create new phase
-- `GET /api/phases/:id` - Get phase details
-- `PATCH /api/phases/:id` - Update phase
-- `DELETE /api/phases/:id` - Delete phase (cascades to projects)
+**Features:**
+- ✅ Zod validation on all inputs
+- ✅ Structured error responses
+- ✅ Nested includes for related data
+- ✅ Filtering by parent entities
+- ✅ Logging and metrics
 
-### Projects
+---
 
-- `POST /api/projects` - Create new project
-- `GET /api/projects/:id` - Get project details
-- `PATCH /api/projects/:id` - Update project
-- `DELETE /api/projects/:id` - Delete project
+## Architecture
+
+The system follows a layered architecture with clear separation of concerns. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for details.
+
+**Key Layers:**
+1. **Presentation:** Next.js pages and React components
+2. **API:** RESTful endpoints with validation
+3. **Domain:** Business logic, events, adapters
+4. **Data:** Prisma ORM + PostgreSQL
+
+**Extension Points:**
+- **INotificationAdapter**: Email, Slack, webhooks
+- **IStorageAdapter**: S3, Azure Blob, local FS
+- **Event Bus**: Subscribe to domain events (`vision.created`, `project.status_changed`, etc.)
+
+---
 
 ## Development Scripts
 
@@ -190,134 +309,125 @@ npm run dev              # Start Next.js dev server
 npm run build            # Build for production
 npm run start            # Start production server
 npm run lint             # Run ESLint
+npm run typecheck        # TypeScript type checking
+npm run format           # Format code with Prettier
+npm run format:check     # Check code formatting
 
 # Database
 npm run docker:up        # Start PostgreSQL container
 npm run docker:down      # Stop PostgreSQL container
+npm run docker:build     # Build app Docker image
 npm run db:generate      # Generate Prisma client
 npm run db:push          # Push schema to database
+npm run db:migrate       # Create migration (production)
 npm run db:seed          # Seed database with sample data
 npm run db:studio        # Open Prisma Studio (GUI)
+npm run db:reset         # Reset database
 
 # Testing
 npm test                 # Run all tests
 npm run test:watch       # Run tests in watch mode
+npm run test:coverage    # Generate coverage report
 ```
-
-## Sample Data
-
-The seed script (`npm run db:seed`) creates two comprehensive examples:
-
-1. **Sustainable Smart City Initiative (2025-2035)**
-   - 10-year vision with 4 strategic phases
-   - Multiple projects covering infrastructure, energy, mobility, and innovation
-   - Realistic budget and priority metadata
-
-2. **Digital Education Transformation (2025-2028)**
-   - 3-year vision with 2 phases
-   - Projects focused on EdTech and personalized learning
-
-## Integration with Other Tools
-
-This vision roadmap visualizer is designed to complement other planning tools:
-
-### Project Management Tools
-- **Jira/Asana**: Export project IDs to `ownerRef` field for linking
-- **GitHub Projects**: Store issue/PR URLs in `metaJson`
-
-### Strategic Planning
-- **OKR Tools**: Link objectives in `metaJson`
-- **Balanced Scorecard**: Tag projects with perspectives
-
-### Business Intelligence
-- **Data Warehouses**: Export timeline data via API for BI dashboards
-- **Analytics**: Track progress metrics over time
-
-### Communication
-- **Confluence/Notion**: Embed timeline views via screenshots or API integration
-- **Slack/Teams**: Send updates on project status changes
-
-## Testing
-
-The project includes example tests:
-
-```bash
-# Run all tests
-npm test
-
-# Test coverage includes:
-# - API endpoint validation
-# - Component rendering
-# - Data model validation
-```
-
-## Database Management
-
-### View Database with Prisma Studio
-```bash
-npm run db:studio
-```
-
-### Reset Database
-```bash
-# Stop containers
-npm run docker:down
-
-# Start fresh
-npm run docker:up
-npm run db:push
-npm run db:seed
-```
-
-### Migrations (Production)
-For production, use Prisma migrations instead of `db:push`:
-
-```bash
-npx prisma migrate dev --name init
-npx prisma migrate deploy
-```
-
-## Environment Variables
-
-Create a `.env` file (already configured):
-
-```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/vision_roadmap?schema=public"
-```
-
-## Deployment
-
-### Docker Deployment
-The project includes a `docker-compose.yml` for PostgreSQL. For full-stack deployment:
-
-1. Build the Next.js app: `npm run build`
-2. Deploy the `postgres` service
-3. Run database migrations
-4. Deploy the Next.js app with environment variables
-
-### Recommended Platforms
-- **Vercel**: Automatic Next.js deployment
-- **Railway**: PostgreSQL + Next.js hosting
-- **AWS/GCP/Azure**: Container-based deployment
-
-## Contributing
-
-Contributions are welcome! Please follow these guidelines:
-
-1. Fork the repository
-2. Create a feature branch
-3. Write tests for new functionality
-4. Ensure tests pass: `npm test`
-5. Submit a pull request
-
-## License
-
-See LICENSE file for details.
-
-## Support
-
-For issues, questions, or feature requests, please open an issue on GitHub.
 
 ---
 
-**Built with TypeScript, Next.js, and Prisma**
+## Testing
+
+The project includes comprehensive tests:
+
+- **Unit Tests:** Domain logic and utilities
+- **Integration Tests:** Full API flows with test database
+- **Component Tests:** React component rendering
+
+**Test Factories:**
+```typescript
+import { createVision, createPhase, createProject } from '__tests__/helpers/factories'
+
+const vision = await createVision({ title: 'Test Vision' })
+const phase = await createPhase(vision.id)
+const project = await createProject(phase.id, { status: 'IN_PROGRESS' })
+```
+
+**Run tests:**
+```bash
+npm test
+```
+
+---
+
+## Seed Data
+
+The project includes two seed scripts:
+
+1. **Basic Seed** (`npm run db:seed`): Core data for quick start
+2. **Enhanced Seed** (`prisma/seed-enhanced.ts`): Comprehensive multi-scenario data
+
+**Enhanced seed includes:**
+- 2 complete visions (Smart City, Digital Education)
+- 8 phases across different time horizons
+- 10+ projects with various statuses and priorities
+- 3 milestones with success criteria
+- Comments with @mentions
+- Tags and templates
+
+---
+
+## Integration with Other Tools
+
+See [`docs/INTEGRATION_RECIPES.md`](docs/INTEGRATION_RECIPES.md) for detailed integration guides:
+
+- ✅ **Jira**: Sync projects to Jira epics
+- ✅ **Slack**: Milestone notifications
+- ✅ **GitHub**: Link repos and sync status from CI/CD
+- ✅ **Google Calendar**: Sync milestones to calendar events
+- ✅ **BI Tools**: Export data to Tableau/PowerBI
+- ✅ **Notion**: Bidirectional sync with Notion pages
+
+---
+
+## Future Extensions
+
+### Phase 4 Ideas
+
+- [ ] **Real-time Collaboration**: WebSocket support for live updates
+- [ ] **Advanced Visualizations**: Gantt charts, Kanban boards, progress dashboards
+- [ ] **AI-Powered Insights**: Risk analysis, timeline suggestions, dependency detection
+- [ ] **Mobile Apps**: iOS and Android native apps
+- [ ] **Public Roadmaps**: Share roadmaps publicly with customizable permissions
+- [ ] **Community Voting**: Stakeholders vote on project priorities
+- [ ] **Multi-tenancy**: Organization/workspace isolation
+- [ ] **RBAC**: Fine-grained role-based permissions
+- [ ] **Bulk Import/Export**: CSV, Excel, JSON import/export
+- [ ] **Integrations Marketplace**: Plugin ecosystem
+
+---
+
+## Contributing
+
+Contributions welcome! Please follow these guidelines:
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Write tests for new functionality
+4. Ensure tests pass (`npm test`)
+5. Format code (`npm run format`)
+6. Submit a pull request
+
+---
+
+## License
+
+See [LICENSE](LICENSE) file for details.
+
+---
+
+## Support
+
+- **Documentation**: See `docs/` directory
+- **Issues**: [GitHub Issues](https://github.com/your-repo/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/your-repo/discussions)
+
+---
+
+**Built with ❤️ using TypeScript, Next.js, and Prisma**
